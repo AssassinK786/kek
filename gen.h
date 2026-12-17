@@ -19,7 +19,9 @@ typedef enum { wm_word = 0, wm_byte = 1 } word_mode_t;
 #include <task.h>
 #endif
 
-#if defined(ESP32) || defined(BUILD_FOR_PICO2W) || defined(TEENSY4_1)
+#if defined(SHRIKE_FI)
+#define DEFAULT_N_PAGES 18  // 144 kB in 16 kB blocks (memory.h)
+#elif defined(ESP32) || defined(BUILD_FOR_PICO2W) || defined(TEENSY4_1)
 // ESP32 goes in a crash-loop when allocating 128kB
 // see also https://github.com/espressif/esp-idf/issues/1934
 #define DEFAULT_N_PAGES 12  // was 10

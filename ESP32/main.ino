@@ -539,7 +539,7 @@ FLASHMEM void setup() {
 	cs->println("Unknown platform?!");
 #endif
 
-#if defined(ESP32)
+#if defined(ESP32) && !defined(SHRIKE_FI)
 	WiFi.useStaticBuffers(true);
 	WiFi.begin();
 #endif

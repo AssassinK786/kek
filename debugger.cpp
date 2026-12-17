@@ -13,6 +13,9 @@
 #else
 #include <Arduino.h>
 #include <LittleFS.h>
+#if defined(SHRIKE_FI)
+#include <esp_partition.h>
+#endif
 #endif
 
 #include "benchmark.h"
@@ -119,7 +122,9 @@ FLASHMEM void start_disk(console *const)
 	if (disk_started)
 		return;
 
+#if !defined(SHRIKE_FI)
 	init_sd();
+#endif
 #endif
 }
 
@@ -170,6 +175,12 @@ FLASHMEM void ls_l(console *const cnsl)
 		entry.close();
 	}
 #elif defined(_WIN32)
+#elif defined(SHRIKE_FI)
+	cnsl->put_string_lf("(disk images are raw flash partitions)");
+	for(auto it = esp_partition_find(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, nullptr); it; it = esp_partition_next(it)) {
+		auto pp = esp_partition_get(it);
+		cnsl->put_string_lf(format("%s\t\t%lu", pp->label, (unsigned long)pp->size));
+	}
 #else
 	SDinstance.ls("/", LS_DATE | LS_SIZE | LS_R);
 #endif
@@ -195,10 +206,14 @@ FLASHMEM std::optional<std::string> select_host_file(console *const cnsl)
 			struct stat st { };
 			can_open_file = ::stat(selected_file.c_str(), &st) == 0;
 #else
+#if defined(SHRIKE_FI)
+			can_open_file = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, selected_file.c_str()) != nullptr;
+#else
 			File32 fh;
 			can_open_file = fh.open(selected_file.c_str(), O_RDWR);
 			if (can_open_file)
 				fh.close();
+#endif
 #endif
 
 			if (can_open_file)
@@ -1979,6 +1994,31 @@ FLASHMEM void debugger(console *const cnsl, bus *const b, kek_event_t *const sto
 			catch(...) {
 				cnsl->put_string_lf("Exception in debugger");
 			}
+		}
+	}
+#endif
+
+#if defined(SHRIKE_FI)
+	// power-up: attach the two V6 disks (raw flash partitions rk0, rk1), load the RK05 bootstrap and boot rkunix.40
+	static bool autoboot_done = false;
+	if (!autoboot_done) {
+		autoboot_done = true;
+		cnsl->put_string_lf("Unix V6 boots in 2 s; press any key for the kek menu");
+		if (cnsl->wait_char(2000).has_value() == false) {
+			add_new_rk05(b, cnsl);
+			auto slots = b->getRK05()->access_disk_backends();
+			for(const char *nm: { "rk0", "rk1" }) {
+				auto *d = new disk_backend_esp32(nm);
+				if (d->begin(false))
+					slots->push_back(d);
+				else
+					delete d;
+			}
+			auto bl_addr = set_boot_loader(b, BL_RK05);
+			if (bl_addr.has_value())
+				b->getCpu()->setPC(bl_addr.value());
+			cnsl->inject("rkunix.40\r");
+			debugger_do(&state, cnsl, b, stop_event, "go");
 		}
 	}
 #endif

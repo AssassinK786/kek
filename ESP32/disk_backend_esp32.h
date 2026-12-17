@@ -4,6 +4,9 @@
 #include <string>
 
 #include "disk_backend.h"
+#if defined(SHRIKE_FI)
+#include <LittleFS.h>
+#endif
 #if defined(ESP32)
 #include "esp32.h"
 #endif
@@ -13,7 +16,12 @@ class disk_backend_esp32 : public disk_backend
 {
 private:
 	const std::string filename;
+#if defined(SHRIKE_FI)
+	const void *part { nullptr };  // esp_partition_t of the disk image (raw flash partition named like the file)
+	fs::File   *const fh { nullptr };
+#else
 	File32     *const fh { nullptr };
+#endif
 
 	void emit_error();
 

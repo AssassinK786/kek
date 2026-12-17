@@ -20,6 +20,14 @@ class memory
 private:
 	const uint32_t size     { 0       };
 	uint8_t       *m        { nullptr };
+#if defined(SHRIKE_FI)
+	// no PSRAM: the heap has no single block large enough, so memory is a list of 16 kB blocks
+	static constexpr uint32_t BLK_SHIFT = 14, BLK_MASK = (1u << BLK_SHIFT) - 1;
+	uint8_t       *blk[64]  { };
+	uint8_t       *p(const uint32_t a) const { return blk[a >> BLK_SHIFT] + (a & BLK_MASK); }
+#else
+	uint8_t       *p(const uint32_t a) const { return &m[a]; }
+#endif
 
 public:
 	memory(const uint32_t size);
@@ -34,12 +42,12 @@ public:
 	static memory *deserialize(const JsonVariantConst j);
 #endif
 
-	uint16_t read_byte(const uint32_t a) const { return m[a]; }
-	void write_byte(const uint32_t a, const uint16_t v) { m[a] = v; }
+	uint16_t read_byte(const uint32_t a) const { return *p(a); }
+	void write_byte(const uint32_t a, const uint16_t v) { *p(a) = v; }
 
 #if __BYTE_ORDER == __LITTLE_ENDIAN
-	uint16_t read_word(const uint32_t a) const { return *reinterpret_cast<uint16_t *>(&m[a]); }
-	void write_word(const uint32_t a, const uint16_t v) { *reinterpret_cast<uint16_t *>(&m[a]) = v; }
+	uint16_t read_word(const uint32_t a) const { return *reinterpret_cast<uint16_t *>(p(a)); }
+	void write_word(const uint32_t a, const uint16_t v) { *reinterpret_cast<uint16_t *>(p(a)) = v; }
 #else
 	uint16_t read_word(const uint32_t a) const { return m[a] | (m[a + 1] << 8); }
 	void write_word(const uint32_t a, const uint16_t v) { m[a] = v; m[a + 1] = v >> 8; }

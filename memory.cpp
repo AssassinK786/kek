@@ -16,7 +16,11 @@ extern "C" uint8_t external_psram_size;
 
 memory::memory(const uint32_t size): size(size)
 {
-#if defined(ESP32)
+#if defined(SHRIKE_FI)
+	for(uint32_t i=0; i<(size + BLK_MASK) >> BLK_SHIFT; i++)
+		blk[i] = reinterpret_cast<uint8_t *>(calloc(1, 1u << BLK_SHIFT));
+	m = blk[0];
+#elif defined(ESP32)
 	DOLOG(log_ss::LS_GENERIC, "Memory size (in bytes, decimal): %d", size);
 
 	if (psramFound()) {
@@ -57,6 +61,9 @@ memory::~memory()
 		extmem_free(m);
 	else
 		free(m);
+#elif defined(SHRIKE_FI)
+	for(auto b: blk)
+		free(b);
 #else
 	free(m);
 #endif
@@ -64,8 +71,14 @@ memory::~memory()
 
 void memory::reset(const bool hard)
 {
+#if defined(SHRIKE_FI)
+	if (hard)
+		for(uint32_t i=0; i<(size + BLK_MASK) >> BLK_SHIFT; i++)
+			memset(blk[i], 0x00, 1u << BLK_SHIFT);
+#else
 	if (hard)
 		memset(m, 0x00, size);
+#endif
 }
 
 #if IS_POSIX

@@ -93,6 +93,9 @@ public:
 
 	bool         poll_char();
 	int          get_char();
+#if defined(SHRIKE_FI)
+	void         inject(const std::string & s) { for(char ch: s) input_buffer.push(ch); }
+#endif
 	std::optional<int> wait_char(const int timeout_ms);
 	std::string  read_line(const std::string & prompt, const explode_func_t & ef = nullptr);
 	void         flush_input();
